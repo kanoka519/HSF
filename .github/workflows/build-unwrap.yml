@@ -1,0 +1,46 @@
+name: build-unwrap-fix
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fetch Streamline SDK 2.14.16
+        shell: pwsh
+        run: |
+          Invoke-WebRequest -Uri "https://github.com/NVIDIA-RTX/Streamline/releases/download/v2.14.16/streamline-sdk-v2.14.16.zip" -OutFile "$env:RUNNER_TEMP\sl.zip"
+          Expand-Archive "$env:RUNNER_TEMP\sl.zip" -DestinationPath "$env:RUNNER_TEMP\sl"
+          $slh = Get-ChildItem "$env:RUNNER_TEMP\sl" -Recurse -Filter sl.h | Select-Object -First 1
+          $root = $slh.Directory.Parent.FullName
+          New-Item -ItemType Directory -Force "Streamline SDK" | Out-Null
+          Copy-Item "$root\*" -Destination "Streamline SDK" -Recurse -Force
+          Get-ChildItem "Streamline SDK\lib\x64"
+
+      - name: Set up MSVC (x64)
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - name: Configure and build hsf.addon64 only
+        shell: pwsh
+        run: |
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath
+          $ninja = Join-Path $vs "Common7\IDE\CommonExtensions\Microsoft\CMake\Ninja\ninja.exe"
+          $cmake = (Get-Command cmake -ErrorAction SilentlyContinue).Source
+          if (-not $cmake) { $cmake = Join-Path $vs "Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\cmake.exe" }
+          & $cmake -S HSF -B HSF/build/x64 -G Ninja "-DCMAKE_MAKE_PROGRAM=$ninja" -DCMAKE_BUILD_TYPE=Release
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          & $cmake --build HSF/build/x64 --target hsf_addon
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
+      - name: Upload addon
+        uses: actions/upload-artifact@v4
+        with:
+          name: hsf-addon64-unwrap-fix
+          path: HSF/build/x64/hsf.addon64
