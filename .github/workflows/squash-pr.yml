@@ -19,6 +19,7 @@ jobs:
         run: |
           curl -sL -o /tmp/fix-indent.patch "https://raw.githubusercontent.com/kanoka519/HSF/main/fix-indent.patch"
           git apply /tmp/fix-indent.patch
+          git add HSF/src/dlssg_remote.cpp
           git diff --stat
 
       - name: Squash to a single commit and force-push
