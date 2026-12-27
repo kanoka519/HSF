@@ -1,0 +1,31 @@
+name: squash-pr-branch
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  squash:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: unwrap-device5-fix
+          fetch-depth: 0
+
+      - name: Apply indentation fix
+        run: |
+          curl -sL -o /tmp/fix-indent.patch "https://raw.githubusercontent.com/kanoka519/HSF/main/fix-indent.patch"
+          git apply /tmp/fix-indent.patch
+          git diff --stat
+
+      - name: Squash to a single commit and force-push
+        run: |
+          git config user.name "kanoka519"
+          git config user.email "245766665+kanoka519@users.noreply.github.com"
+          git reset --soft bd8ee717fe164b76fa11caf024544ca8f03f942a
+          git commit -m "Helper route: unwrap proxy devices that block ID3D11Device5" -m "XXMI's HackerDevice proxy returns E_NOINTERFACE for ID3D11Device2-5, so HSF's helper presenter could not start in DX11 games run with XXMI (e.g. Wuthering Waves). When the ID3D11Device5 query fails, fall back to IID_UnwrappedObject to get the original device and query it instead. No behaviour change when the first query succeeds; the original error is kept when the unwrap fails too."
+          git log --oneline -3
+          git push --force origin unwrap-device5-fix
